@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PATCH_DIR="$(cd "$SCRIPT_DIR/../patches" && pwd)"
+
 echo "Detecting oMLX installation..."
 OMLX_BIN=$(command -v omlx || true)
 if [ -z "$OMLX_BIN" ]; then
@@ -31,18 +34,44 @@ fi
 
 echo "oMLX package directory: $OMLX_PKG_DIR"
 
-PATCH_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../patches" && pwd)"
-
-echo "Checking if patches are already applied..."
-
-if grep -q '"nomic-embed-text": "mean"' "$OMLX_PKG_DIR/models/embedding.py"; then
-    echo "SUCCESS: Patches appear to be already applied (found 'nomic-embed-text' in embedding.py)."
+echo "Checking current patch state..."
+if "$SCRIPT_DIR/verify_patches.sh" > /dev/null 2>&1; then
+    echo "SUCCESS: The complete Nomic patch set is already applied."
     exit 0
 fi
 
-echo "Applying patches..."
-patch -d "$OMLX_PKG_DIR" -p1 < "$PATCH_DIR/omlx_embedding.patch"
-patch -d "$OMLX_PKG_DIR" -p1 < "$PATCH_DIR/omlx_model_discovery.patch"
-patch -d "$OMLX_PKG_DIR" -p1 < "$PATCH_DIR/omlx_nomic_bert.patch"
+echo "Installation is pristine or partially patched. Applying necessary patches safely..."
 
-echo "Patches applied successfully."
+# Patch 1: embedding.py
+if grep -q '"nomic-embed-text": "mean"' "$OMLX_PKG_DIR/models/embedding.py"; then
+    echo " -> embedding.py is already patched. Skipping."
+else
+    echo " -> Patching embedding.py..."
+    patch -N -d "$OMLX_PKG_DIR" -p1 < "$PATCH_DIR/omlx_embedding.patch"
+fi
+
+# Patch 2: model_discovery.py
+if grep -q '"NomicBertModel": "nomic_bert"' "$OMLX_PKG_DIR/model_discovery.py"; then
+    echo " -> model_discovery.py is already patched. Skipping."
+else
+    echo " -> Patching model_discovery.py..."
+    patch -N -d "$OMLX_PKG_DIR" -p1 < "$PATCH_DIR/omlx_model_discovery.patch"
+fi
+
+# Patch 3: nomic_bert.py
+if [ -f "$OMLX_PKG_DIR/models/nomic_bert.py" ] && grep -q "NomicBERT v1.5 uses post-normalization" "$OMLX_PKG_DIR/models/nomic_bert.py"; then
+    echo " -> nomic_bert.py is already patched. Skipping."
+else
+    echo " -> Patching nomic_bert.py..."
+    patch -N -d "$OMLX_PKG_DIR" -p1 < "$PATCH_DIR/omlx_nomic_bert.patch"
+fi
+
+echo ""
+echo "Verifying final patch state..."
+if "$SCRIPT_DIR/verify_patches.sh"; then
+    echo "SUCCESS: All Nomic patches have been successfully applied."
+    exit 0
+else
+    echo "ERROR: Verification failed after patching. Some patches may have failed to apply."
+    exit 1
+fi
