@@ -1,0 +1,58 @@
+--- /Users/rb/.omlx/models/nomic-embed-text-v1.5/model.py.backup	2026-08-18 23:38:47
++++ /Users/rb/.omlx/models/nomic-embed-text-v1.5/model.py	2026-08-19 00:43:30
+@@ -100,7 +100,7 @@
+     def __call__(self, x):
+         # SwiGLU
+         return self.fc2(
+-            nn.silu(self.fc11(x)) * self.fc12(x)
++            self.fc11(x) * nn.silu(self.fc12(x))
+         )
+ 
+ 
+@@ -115,17 +115,17 @@
+     ):
+         super().__init__()
+ 
+-        self.norm1 = nn.LayerNorm(
+-            hidden_size,
+-            eps=eps,
+-        )
+-
+         self.attn = NomicAttention(
+             hidden_size,
+             num_heads,
+             rope_theta,
+         )
+ 
++        self.norm1 = nn.LayerNorm(
++            hidden_size,
++            eps=eps,
++        )
++
+         self.norm2 = nn.LayerNorm(
+             hidden_size,
+             eps=eps,
+@@ -137,15 +137,18 @@
+         )
+ 
+     def __call__(self, x, attention_mask=None):
+-        x = x + self.attn(
+-            self.norm1(x),
++        # NomicBERT v1.5 uses post-normalization.
++        attn_out = self.attn(
++            x,
+             attention_mask,
+         )
+ 
+-        x = x + self.mlp(
+-            self.norm2(x)
+-        )
++        x = self.norm1(x + attn_out)
+ 
++        mlp_out = self.mlp(x)
++
++        x = self.norm2(x + mlp_out)
++
+         return x
+ 
+ 

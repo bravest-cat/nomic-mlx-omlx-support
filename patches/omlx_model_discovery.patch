@@ -1,0 +1,18 @@
+--- a/model_discovery.py	2026-08-17 23:28:51
++++ b/model_discovery.py	2026-08-18 23:25:35
+@@ -170,6 +170,7 @@
+     "xlm-roberta",
+     "xlm_roberta",
+     "modernbert",
++    "nomic_bert",
+     "siglip",
+     "colqwen2_5",
+     "colqwen2-5",
+@@ -188,6 +189,7 @@
+ EMBEDDING_ARCHITECTURES = {
+     "BertModel",
+     "BertForMaskedLM",
++    "NomicBertModel",
+     "XLMRobertaModel",
+     "XLMRobertaForMaskedLM",
+     "ModernBertModel",

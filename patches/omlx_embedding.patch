@@ -1,0 +1,36 @@
+--- a/models/embedding.py	2026-08-17 23:28:51
++++ b/models/embedding.py	2026-08-18 22:58:03
+@@ -110,6 +110,7 @@
+         ("qwen3-vl-embedding", "lasttoken"),
+         ("qwen3-embedding", "lasttoken"),
+         ("bge-m3", "cls"),
++        ("nomic-embed-text", "mean"),
+     )
+ 
+     def _pooling_config_path(self, model_path: Path) -> Optional[Path]:
+@@ -229,6 +230,7 @@
+             "BertModel": "xlm_roberta",
+             "BertForMaskedLM": "xlm_roberta",
+             "Qwen2ForCausalLM": "qwen2_embedding",
++            "NomicBertModel": "nomic_bert",
+         }
+         module_name = native_arch_modules.get(arch)
+         if module_name is None:
+@@ -363,6 +365,17 @@
+ 
+     def _extract_embeddings_array(self, outputs, attention_mask=None):
+         """Extract embedding tensor from model outputs as a 2D (batch, hidden) array."""
++
++        # Native NomicBert returns the final hidden states directly as an
++        # MLX tensor rather than a HuggingFace-style ModelOutput object.
++        if isinstance(outputs, mx.array):
++            embeddings = outputs
++            if attention_mask is not None:
++                embeddings = mean_pooling(
++                    embeddings,
++                    attention_mask,
++                )
++            return normalize_embeddings(embeddings)
+         # Honour the checkpoint's own declaration first. Some MLX conversions of
+         # sentence-transformers models expose a mean-pooled ``text_embeds`` while
+         # the checkpoint was trained for CLS pooling (e.g. BGE-M3), which silently
